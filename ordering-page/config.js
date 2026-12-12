@@ -1,0 +1,9 @@
+// Fill these in from Supabase: Project Settings -> API
+window.APP_CONFIG = {
+  SUPABASE_URL: "https://ggvcxqpzwuwwvcsnuobj.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_bXv1yl8fV3QNy8KGTcOzyQ_LxLn7NUO",
+  BUCKET: "menu-images",
+  CURRENCY: "RM",
+  // Used when the seller types a local number starting with 0 (60 = Malaysia)
+  DEFAULT_COUNTRY_CODE: "60"
+};

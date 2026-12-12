@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Menu</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="banner" class="banner" hidden></div>
+
+  <header class="topbar">
+    <div class="wrap">
+      <h1 id="storeName">Menu</h1>
+      <a class="link" href="admin.html">Seller</a>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search menu…" autocomplete="off">
+      <div class="row">
+        <select id="sort" aria-label="Sort">
+          <option value="default">Sort: Default</option>
+          <option value="price_asc">Price: Low to high</option>
+          <option value="price_desc">Price: High to low</option>
+          <option value="name">Name: A to Z</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="avail"> Available only</label>
+      </div>
+      <div id="chips" class="chips"></div>
+    </div>
+
+    <main id="menu"><div class="empty">Loading menu…</div></main>
+  </div>
+
+  <div id="overlay" class="overlay" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" id="sheet"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
