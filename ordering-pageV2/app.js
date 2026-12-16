@@ -1,47 +1,59 @@
 const $ = (id) => document.getElementById(id);
 
+let stores = [];
 let items = [];
-let settings = { store_name: "Menu", whatsapp: "" };
-const state = { q: "", cat: "all", sort: "default", avail: false };
+const state = { q: "", store: "all", sort: "default", avail: false };
 let current = null;
 let qty = 1;
 
+const storeOf = (item) => stores.find((s) => s.id === item.store_id);
+
 async function init() {
+  const siteName = C.SITE_NAME || "Menu";
+  $("siteName").textContent = siteName;
+  document.title = siteName;
   if (!sb) { $("menu").innerHTML = ""; return; }
+
   const [s, m] = await Promise.all([
-    sb.from("store_settings").select("*").eq("id", 1).maybeSingle(),
+    sb.from("stores").select("id,name,whatsapp,created_at").eq("active", true).order("created_at"),
     sb.from("menu_items").select("*").order("sort_order").order("created_at"),
   ]);
-  if (m.error) { showBanner("Could not load menu: " + m.error.message); $("menu").innerHTML = ""; return; }
-  if (s.data) settings = s.data;
-  items = m.data || [];
-  $("storeName").textContent = settings.store_name || "Menu";
-  document.title = settings.store_name || "Menu";
+  if (s.error || m.error) {
+    showBanner("Could not load menu: " + (s.error || m.error).message);
+    $("menu").innerHTML = "";
+    return;
+  }
+  stores = s.data || [];
+  // Only keep items that belong to an active store (a signed-in admin can also read hidden ones)
+  const ids = new Set(stores.map((x) => x.id));
+  items = (m.data || []).filter((i) => ids.has(i.store_id));
+
+  // Optional direct link to one store: index.html?store=<store id>
+  const wanted = new URLSearchParams(location.search).get("store");
+  if (wanted && ids.has(wanted)) state.store = wanted;
+
   renderChips();
   render();
 }
 
-function categories() {
-  return [...new Set(items.map((i) => i.category))];
-}
-
 function renderChips() {
-  const cats = categories();
-  if (state.cat !== "all" && !cats.includes(state.cat)) state.cat = "all";
-  const all = ["all", ...cats];
+  const withItems = stores.filter((s) => items.some((i) => i.store_id === s.id));
+  if (state.store !== "all" && !withItems.some((s) => s.id === state.store)) state.store = "all";
+  const all = [{ id: "all", name: "All stores" }, ...withItems];
   $("chips").innerHTML = all
-    .map((c) => `<button class="chip ${state.cat === c ? "active" : ""}" data-cat="${esc(c)}">${c === "all" ? "All" : esc(c)}</button>`)
+    .map((s) => `<button class="chip ${state.store === s.id ? "active" : ""}" data-store="${esc(s.id)}">${esc(s.name)}</button>`)
     .join("");
 }
 
 function visible() {
   const q = state.q.trim().toLowerCase();
-  const list = items.filter(
-    (i) =>
-      (state.cat === "all" || i.category === state.cat) &&
-      (!state.avail || i.available) &&
-      (!q || (i.name + " " + (i.description || "")).toLowerCase().includes(q))
-  );
+  const list = items.filter((i) => {
+    if (state.store !== "all" && i.store_id !== state.store) return false;
+    if (state.avail && !i.available) return false;
+    if (!q) return true;
+    const st = storeOf(i);
+    return (i.name + " " + (i.description || "") + " " + (i.category || "") + " " + (st ? st.name : "")).toLowerCase().includes(q);
+  });
   const sorters = {
     price_asc: (a, b) => a.price - b.price,
     price_desc: (a, b) => b.price - a.price,
@@ -60,6 +72,7 @@ function card(i) {
       ${img}
       <div class="info">
         <div class="name">${esc(i.name)}${i.available ? "" : '<span class="badge">Sold out</span>'}</div>
+        ${i.category ? `<div class="cat">${esc(i.category)}</div>` : ""}
         ${i.description ? `<div class="desc">${esc(i.description)}</div>` : ""}
         <div class="price">${money(i.price)}</div>
       </div>
@@ -72,15 +85,14 @@ function render() {
     $("menu").innerHTML = `<div class="empty">${items.length ? "No items match your filters." : "The menu is empty for now."}</div>`;
     return;
   }
-  const groups = new Map();
-  list.forEach((i) => {
-    if (!groups.has(i.category)) groups.set(i.category, []);
-    groups.get(i.category).push(i);
-  });
-  $("menu").innerHTML = [...groups]
-    .map(([cat, arr]) => `
+  // One section per store, in the order stores were added
+  const groups = stores
+    .map((s) => [s, list.filter((i) => i.store_id === s.id)])
+    .filter(([, arr]) => arr.length);
+  $("menu").innerHTML = groups
+    .map(([s, arr]) => `
       <section class="group">
-        <h2>${esc(cat)} <small>${arr.length} item${arr.length > 1 ? "s" : ""}</small></h2>
+        <h2>${esc(s.name)} <small>${arr.length} item${arr.length > 1 ? "s" : ""}</small></h2>
         <div class="grid">${arr.map(card).join("")}</div>
       </section>`)
     .join("");
@@ -90,10 +102,12 @@ function render() {
 function openSheet(item) {
   current = item;
   qty = 1;
+  const st = storeOf(item);
   $("sheet").innerHTML = `
     ${item.image_url ? `<img class="hero" src="${esc(item.image_url)}" alt="">` : ""}
     <div class="body">
       <h3>${esc(item.name)}</h3>
+      ${st ? `<p class="muted">from ${esc(st.name)}</p>` : ""}
       ${item.description ? `<p class="muted">${esc(item.description)}</p>` : ""}
       <div class="big">${money(item.price)}</div>
       <div class="qty">
@@ -125,11 +139,12 @@ function updateQty(n) {
 }
 
 function sendOrder() {
-  const phone = cleanPhone(settings.whatsapp);
-  if (!phone) { alert("The seller has not set up a WhatsApp number yet."); return; }
+  const st = storeOf(current);
+  const phone = cleanPhone(st && st.whatsapp);
+  if (!phone) { alert("This seller has not set up a WhatsApp number yet."); return; }
   const note = $("note").value.trim();
   const lines = [
-    `Hi${settings.store_name ? " " + settings.store_name : ""}, I'd like to order:`,
+    `Hi${st.name ? " " + st.name : ""}, I'd like to order:`,
     `• ${qty} x ${current.name} (${money(current.price)} each)`,
     note ? `Note: ${note}` : null,
     `Total: ${money(current.price * qty)}`,
@@ -144,7 +159,11 @@ $("avail").addEventListener("change", (e) => { state.avail = e.target.checked; r
 $("chips").addEventListener("click", (e) => {
   const b = e.target.closest(".chip");
   if (!b) return;
-  state.cat = b.dataset.cat;
+  state.store = b.dataset.store;
+  // Keep the address bar in sync so a store's link can be copied and shared
+  const url = new URL(location.href);
+  if (state.store === "all") url.searchParams.delete("store"); else url.searchParams.set("store", state.store);
+  history.replaceState(null, "", url);
   renderChips();
   render();
 });

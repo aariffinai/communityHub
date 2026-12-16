@@ -4,6 +4,8 @@ window.APP_CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_bXv1yl8fV3QNy8KGTcOzyQ_LxLn7NUO",
   BUCKET: "menu-images",
   CURRENCY: "RM",
+  // Shown at the top of the buyer page
+  SITE_NAME: "Community Hub",
   // Used when the seller types a local number starting with 0 (60 = Malaysia)
   DEFAULT_COUNTRY_CODE: "60"
 };
