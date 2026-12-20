@@ -15,8 +15,8 @@ async function init() {
   if (!sb) { $("menu").innerHTML = ""; return; }
 
   const [s, m] = await Promise.all([
-    // Closed stores are hidden from buyers along with their menu
-    sb.from("stores").select("id,name,whatsapp,created_at").eq("active", true).eq("is_open", true).order("created_at"),
+    // Closed stores stay listed (marked Closed); the database hides their menu items from buyers
+    sb.from("stores").select("id,name,whatsapp,is_open,created_at").eq("active", true).order("created_at"),
     sb.from("menu_items").select("*").order("sort_order").order("created_at"),
   ]);
   if (s.error || m.error) {
@@ -38,11 +38,12 @@ async function init() {
 }
 
 function renderChips() {
-  const withItems = stores.filter((s) => items.some((i) => i.store_id === s.id));
-  if (state.store !== "all" && !withItems.some((s) => s.id === state.store)) state.store = "all";
-  const all = [{ id: "all", name: "All stores" }, ...withItems];
+  // Open stores with items, plus closed stores (so buyers can see they exist)
+  const shown = stores.filter((s) => !s.is_open || items.some((i) => i.store_id === s.id));
+  if (state.store !== "all" && !shown.some((s) => s.id === state.store)) state.store = "all";
+  const all = [{ id: "all", name: "All stores", is_open: true }, ...shown];
   $("chips").innerHTML = all
-    .map((s) => `<button class="chip ${state.store === s.id ? "active" : ""}" data-store="${esc(s.id)}">${esc(s.name)}</button>`)
+    .map((s) => `<button class="chip ${state.store === s.id ? "active" : ""} ${s.is_open ? "" : "closed"}" data-store="${esc(s.id)}">${esc(s.name)}${s.is_open ? "" : " · Closed"}</button>`)
     .join("");
 }
 
@@ -89,21 +90,37 @@ function card(i) {
 
 function render() {
   const list = visible();
-  if (!list.length) {
-    $("menu").innerHTML = `<div class="empty">${items.length ? "No items match your filters." : "The menu is empty for now."}</div>`;
-    return;
-  }
+  const q = state.q.trim().toLowerCase();
+  // Closed stores show a notice instead of items (hidden when filtering for available items only)
+  const closed = stores.filter((s) =>
+    !s.is_open && !state.avail &&
+    (state.store === "all" || state.store === s.id) &&
+    (!q || s.name.toLowerCase().includes(q)));
+
   // One section per store, in the order stores were added
-  const groups = stores
-    .map((s) => [s, list.filter((i) => i.store_id === s.id)])
-    .filter(([, arr]) => arr.length);
-  $("menu").innerHTML = groups
-    .map(([s, arr]) => `
-      <section class="group">
-        <h2>${esc(s.name)} <small>${arr.length} item${arr.length > 1 ? "s" : ""}</small></h2>
-        <div class="grid">${arr.map(card).join("")}</div>
-      </section>`)
-    .join("");
+  const sections = stores
+    .map((s) => {
+      if (!s.is_open) {
+        return closed.includes(s)
+          ? `<section class="group">
+               <h2>${esc(s.name)} <span class="badge">Closed</span></h2>
+               <div class="closed-note">This store is closed right now. Please check back later.</div>
+             </section>`
+          : "";
+      }
+      const arr = list.filter((i) => i.store_id === s.id);
+      return arr.length
+        ? `<section class="group">
+             <h2>${esc(s.name)} <small>${arr.length} item${arr.length > 1 ? "s" : ""}</small></h2>
+             <div class="grid">${arr.map(card).join("")}</div>
+           </section>`
+        : "";
+    })
+    .filter(Boolean);
+
+  $("menu").innerHTML = sections.length
+    ? sections.join("")
+    : `<div class="empty">${items.length ? "No items match your filters." : "The menu is empty for now."}</div>`;
 }
 
 /* ---------- Order sheet ---------- */
