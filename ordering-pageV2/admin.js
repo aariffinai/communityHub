@@ -76,7 +76,7 @@ function renderSellers() {
     ? stores.map((s) => `
       <div class="arow" data-store="${esc(s.id)}">
         <div class="info">
-          <div class="name">${esc(s.name)}${s.active ? "" : '<span class="badge">Disabled</span>'}</div>
+          <div class="name">${esc(s.name)}${s.active ? "" : '<span class="badge">Disabled</span>'}${s.is_open ? "" : '<span class="badge">Closed</span>'}</div>
           <div class="price">${s.whatsapp ? "WhatsApp " + esc(s.whatsapp) : "No WhatsApp number yet"}</div>
         </div>
         <div class="btns">
@@ -167,6 +167,7 @@ async function openStore() {
 
   $("storeName").value = store.name || "";
   $("whatsapp").value = store.whatsapp || "";
+  document.querySelector(`input[name="isOpen"][value="${store.is_open ? "open" : "closed"}"]`).checked = true;
   $("viewLink").href = `index.html?store=${encodeURIComponent(store.id)}`;
   await loadItems();
 }
@@ -177,12 +178,16 @@ $("settingsForm").addEventListener("submit", async (e) => {
   msg("settingsMsg", "");
   const { data, error } = await sb
     .from("stores")
-    .update({ name: $("storeName").value.trim(), whatsapp: $("whatsapp").value.replace(/[^\d+]/g, "") })
+    .update({
+      name: $("storeName").value.trim(),
+      whatsapp: $("whatsapp").value.replace(/[^\d+]/g, ""),
+      is_open: document.querySelector('input[name="isOpen"]:checked').value === "open",
+    })
     .eq("id", store.id)
     .select()
     .single();
   if (error) return msg("settingsMsg", error.message);
-  msg("settingsMsg", "Saved.", true);
+  msg("settingsMsg", data.is_open ? "Saved. Your store is open." : "Saved. Your store is closed and hidden from buyers.", true);
   store = data;
   await loadStores(store.id);
 });
@@ -211,7 +216,9 @@ function renderItems() {
         ${i.image_url ? `<img class="thumb" src="${esc(i.image_url)}" alt="">` : '<div class="thumb">🍽️</div>'}
         <div class="info">
           <div class="name">${esc(i.name)}${i.available ? "" : '<span class="badge">Sold out</span>'}</div>
-          <div class="price">${money(i.price)} · ${esc(i.category)}</div>
+          <div class="price">${hasPromo(i)
+            ? `<span class="old">${money(i.price)}</span><span class="now">${money(i.promo_price)}</span><span class="save">${saverLabel(i)}</span>`
+            : money(i.price)} · ${esc(i.category)}</div>
         </div>
         <div class="btns">
           <button class="mini" data-act="avail">${i.available ? "Sold out" : "Restock"}</button>
@@ -222,9 +229,27 @@ function renderItems() {
     : '<div class="empty">No items yet. Add the first one above.</div>';
 }
 
+// Live preview under the price fields: "50% saver" or a warning
+function updatePromoInfo() {
+  const el = $("promoInfo");
+  const price = $("price").value, promo = $("promo").value;
+  if (promo === "") { el.hidden = true; return; }
+  el.hidden = false;
+  if (!(Number(price) > 0) || Number(promo) >= Number(price)) {
+    el.className = "promo-info bad";
+    el.textContent = "Promo price must be lower than the regular price.";
+  } else {
+    el.className = "promo-info";
+    el.textContent = `${discountPct(price, promo)}% saver · buyers see ${money(price)} crossed out, then ${money(promo)}`;
+  }
+}
+$("price").addEventListener("input", updatePromoInfo);
+$("promo").addEventListener("input", updatePromoInfo);
+
 function resetForm() {
   editing = null;
   $("itemForm").reset();
+  $("promoInfo").hidden = true;
   $("available").checked = true;
   $("preview").hidden = true;
   $("preview").removeAttribute("src");
@@ -275,9 +300,13 @@ $("itemForm").addEventListener("submit", async (e) => {
       name: $("name").value.trim(),
       description: $("description").value.trim(),
       price: Number($("price").value),
+      promo_price: $("promo").value === "" ? null : Number($("promo").value),
       category: $("category").value.trim() || "Others",
       available: $("available").checked,
     };
+    if (row.promo_price !== null && !(row.promo_price >= 0 && row.promo_price < row.price)) {
+      throw new Error("Promo price must be lower than the regular price.");
+    }
 
     const file = $("image").files[0];
     let oldPath = null;
@@ -326,6 +355,8 @@ $("list").addEventListener("click", async (e) => {
     $("name").value = item.name;
     $("description").value = item.description || "";
     $("price").value = item.price;
+    $("promo").value = item.promo_price ?? "";
+    updatePromoInfo();
     $("category").value = item.category || "";
     $("available").checked = item.available;
     $("image").value = "";

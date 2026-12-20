@@ -103,3 +103,14 @@ label.f { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4
 .mini { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
 .mini.del { color: var(--danger); }
 .login { max-width: 380px; margin: 60px auto; }
+.radios { display: flex; gap: 12px; margin-top: 2px; }
+.radio { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; cursor: pointer; flex: 1; justify-content: center; }
+.radio:has(input:checked) { border-color: var(--accent); background: #f3f4f6; font-weight: 600; }
+.promo-info { margin-top: 8px; font-size: 14px; font-weight: 600; color: #15803d; background: #dcfce7; border-radius: 10px; padding: 8px 12px; }
+.promo-info.bad { color: var(--danger); background: #fee2e2; }
+
+/* Promotion pricing (buyer + seller lists) */
+.old { color: var(--muted); font-weight: 400; text-decoration: line-through; margin-right: 6px; }
+.now { color: #dc2626; font-weight: 700; }
+.save { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; background: #dc2626; color: #fff; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
+.sheet .big .old { font-size: 15px; }

@@ -15,7 +15,8 @@ async function init() {
   if (!sb) { $("menu").innerHTML = ""; return; }
 
   const [s, m] = await Promise.all([
-    sb.from("stores").select("id,name,whatsapp,created_at").eq("active", true).order("created_at"),
+    // Closed stores are hidden from buyers along with their menu
+    sb.from("stores").select("id,name,whatsapp,created_at").eq("active", true).eq("is_open", true).order("created_at"),
     sb.from("menu_items").select("*").order("sort_order").order("created_at"),
   ]);
   if (s.error || m.error) {
@@ -55,12 +56,19 @@ function visible() {
     return (i.name + " " + (i.description || "") + " " + (i.category || "") + " " + (st ? st.name : "")).toLowerCase().includes(q);
   });
   const sorters = {
-    price_asc: (a, b) => a.price - b.price,
-    price_desc: (a, b) => b.price - a.price,
+    price_asc: (a, b) => effectivePrice(a) - effectivePrice(b),
+    price_desc: (a, b) => effectivePrice(b) - effectivePrice(a),
     name: (a, b) => a.name.localeCompare(b.name),
   };
   if (sorters[state.sort]) list.sort(sorters[state.sort]);
   return list;
+}
+
+// Regular price alone, or: crossed-out regular price, promo price and the "% saver" badge
+function priceHtml(i) {
+  return hasPromo(i)
+    ? `<span class="old">${money(i.price)}</span><span class="now">${money(i.promo_price)}</span><span class="save">${saverLabel(i)}</span>`
+    : money(i.price);
 }
 
 function card(i) {
@@ -74,7 +82,7 @@ function card(i) {
         <div class="name">${esc(i.name)}${i.available ? "" : '<span class="badge">Sold out</span>'}</div>
         ${i.category ? `<div class="cat">${esc(i.category)}</div>` : ""}
         ${i.description ? `<div class="desc">${esc(i.description)}</div>` : ""}
-        <div class="price">${money(i.price)}</div>
+        <div class="price">${priceHtml(i)}</div>
       </div>
     </button>`;
 }
@@ -109,7 +117,7 @@ function openSheet(item) {
       <h3>${esc(item.name)}</h3>
       ${st ? `<p class="muted">from ${esc(st.name)}</p>` : ""}
       ${item.description ? `<p class="muted">${esc(item.description)}</p>` : ""}
-      <div class="big">${money(item.price)}</div>
+      <div class="big">${priceHtml(item)}</div>
       <div class="qty">
         <button id="minus" aria-label="Decrease">−</button>
         <span id="qty">1</span>
@@ -118,7 +126,7 @@ function openSheet(item) {
       <label class="f" for="note" style="margin-top:0">Note (optional)</label>
       <textarea id="note" rows="2" placeholder="e.g. less spicy, no ice"></textarea>
       <div class="actions" style="flex-direction:column">
-        <button class="btn wa" id="order">Order via WhatsApp · <span id="total">${money(item.price)}</span></button>
+        <button class="btn wa" id="order">Order via WhatsApp · <span id="total">${money(effectivePrice(item))}</span></button>
         <button class="btn ghost" id="cancel">Cancel</button>
       </div>
     </div>`;
@@ -135,7 +143,7 @@ function closeSheet() {
 function updateQty(n) {
   qty = Math.max(1, Math.min(99, n));
   $("qty").textContent = qty;
-  $("total").textContent = money(current.price * qty);
+  $("total").textContent = money(effectivePrice(current) * qty);
 }
 
 function sendOrder() {
@@ -145,9 +153,9 @@ function sendOrder() {
   const note = $("note").value.trim();
   const lines = [
     `Hi${st.name ? " " + st.name : ""}, I'd like to order:`,
-    `• ${qty} x ${current.name} (${money(current.price)} each)`,
+    `• ${qty} x ${current.name} (${money(effectivePrice(current))} each${hasPromo(current) ? `, promo ${saverLabel(current)}, was ${money(current.price)}` : ""})`,
     note ? `Note: ${note}` : null,
-    `Total: ${money(current.price * qty)}`,
+    `Total: ${money(effectivePrice(current) * qty)}`,
   ].filter(Boolean);
   window.location.href = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join("\n"))}`;
 }
