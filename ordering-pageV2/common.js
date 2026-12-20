@@ -31,6 +31,22 @@ function discountPct(price, promo) {
 }
 const saverLabel = (i) => `${discountPct(i.price, i.promo_price)}% saver`;
 
+// Dates for the bulletin board. Dates are plain YYYY-MM-DD, compared in Malaysia time.
+const todayKL = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
+const fmtDate = (d) =>
+  d ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+function rangeText(b) {
+  const s = fmtDate(b.start_date), e = fmtDate(b.end_date);
+  if (s && e) return `${s} – ${e}`;
+  if (s) return `From ${s}`;
+  if (e) return `Until ${e}`;
+  return "No date limit";
+}
+const isLive = (b) => {
+  const t = todayKL();
+  return !!b.active && (!b.start_date || b.start_date <= t) && (!b.end_date || b.end_date >= t);
+};
+
 function cleanPhone(raw) {
   let d = String(raw || "").replace(/\D/g, "");
   if (d.startsWith("0")) d = C.DEFAULT_COUNTRY_CODE + d.slice(1);

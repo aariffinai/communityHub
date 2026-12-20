@@ -14,6 +14,8 @@ async function init() {
   document.title = siteName;
   if (!sb) { $("menu").innerHTML = ""; return; }
 
+  loadBulletins(); // runs alongside the menu; a problem here never blocks the menu
+
   const [s, m] = await Promise.all([
     // Closed stores stay listed (marked Closed); the database hides their menu items from buyers
     sb.from("stores").select("id,name,whatsapp,is_open,created_at").eq("active", true).order("created_at"),
@@ -35,6 +37,28 @@ async function init() {
 
   renderChips();
   render();
+}
+
+/* ---------- Bulletin board ---------- */
+async function loadBulletins() {
+  const { data, error } = await sb
+    .from("bulletins")
+    .select("id,title,description,active,start_date,end_date,created_at")
+    .eq("active", true)
+    .order("created_at", { ascending: false });
+  if (error || !data) return;
+  // The database already limits this to live bulletins; re-check the dates in case an admin is signed in
+  const live = data.filter(isLive);
+  if (!live.length) return;
+  $("bulletins").innerHTML =
+    `<h2>📌 Bulletin board</h2>` +
+    live.map((b) => `
+      <article class="bb-card">
+        <h3>${esc(b.title)}</h3>
+        ${b.description ? `<p>${esc(b.description)}</p>` : ""}
+        ${b.start_date || b.end_date ? `<div class="bb-date">${esc(rangeText(b))}</div>` : ""}
+      </article>`).join("");
+  $("bulletins").hidden = false;
 }
 
 function renderChips() {
