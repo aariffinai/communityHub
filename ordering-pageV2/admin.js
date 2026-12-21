@@ -44,8 +44,6 @@ async function enter(user) {
   const a = await sb.from("admins").select("user_id").eq("user_id", me.id).maybeSingle();
   isAdmin = !!a.data;
   $("adminArea").hidden = !isAdmin;
-  $("bulletinLink").hidden = !isAdmin; // the bulletin screen is for admins only
-
   await loadStores();
 }
 

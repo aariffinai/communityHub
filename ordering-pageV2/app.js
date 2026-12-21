@@ -37,6 +37,7 @@ async function init() {
 
   renderChips();
   render();
+  loadSlider(); // needs the products loaded above
 }
 
 /* ---------- Bulletin board ---------- */
@@ -134,6 +135,83 @@ $("bulletins").addEventListener("click", (e) => {
   }
 });
 
+/* ---------- Slider (ads of Pro sellers, set up by the admin) ---------- */
+let slideTimer = null, slideIdx = 0, slideCount = 0;
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+async function loadSlider() {
+  const { data, error } = await sb
+    .from("slider_ads")
+    .select("id,slot,store_id,item_id,image_url,active,start_date,end_date")
+    .eq("active", true);
+  if (error || !data) return;
+
+  // Only show a slide when its product can really be ordered right now
+  const slides = shuffle(
+    data.filter(isLive)
+      .map((ad) => ({ ad, item: items.find((i) => i.id === ad.item_id) }))
+      .filter(({ item }) => item && item.available && storeOf(item) && storeOf(item).is_open)
+  ).slice(0, 5); // random order each visit, so no seller is always first
+  if (!slides.length) return;
+
+  $("slides").innerHTML = slides.map(({ ad, item }, n) => `
+    <button class="slide" data-item="${esc(item.id)}" aria-label="Ad: ${esc(item.name)} from ${esc(storeOf(item).name)}">
+      <img src="${esc(ad.image_url)}" alt="" ${n ? 'loading="lazy"' : ""}>
+      <span class="ad-tag">Ad</span>
+    </button>`).join("");
+  $("dots").innerHTML = slides.length > 1
+    ? slides.map((_, n) => `<button class="dot ${n ? "" : "on"}" data-i="${n}" aria-label="Go to slide ${n + 1}"></button>`).join("")
+    : "";
+  slideCount = slides.length;
+  slideIdx = 0;
+  $("slider").hidden = false;
+  startAutoplay();
+}
+
+function markDot() {
+  document.querySelectorAll("#dots .dot").forEach((d, n) => d.classList.toggle("on", n === slideIdx));
+}
+function goTo(n) {
+  const el = $("slides");
+  slideIdx = (n + slideCount) % slideCount;
+  el.scrollTo({ left: slideIdx * el.clientWidth, behavior: "smooth" });
+  markDot();
+}
+function stopAutoplay() { clearInterval(slideTimer); slideTimer = null; }
+function startAutoplay() {
+  stopAutoplay();
+  if (slideCount < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // Moves on by itself every few seconds, but never while the tab is hidden or an order sheet is open
+  slideTimer = setInterval(() => { if (!document.hidden && $("overlay").hidden) goTo(slideIdx + 1); }, 4500);
+}
+
+$("slides").addEventListener("scroll", () => {
+  const el = $("slides");
+  const n = Math.round(el.scrollLeft / el.clientWidth);
+  if (n !== slideIdx && n >= 0 && n < slideCount) { slideIdx = n; markDot(); }
+}, { passive: true });
+["pointerdown", "touchstart", "mouseenter", "focusin"].forEach((ev) => $("slider").addEventListener(ev, stopAutoplay, { passive: true }));
+["touchend", "mouseleave", "focusout"].forEach((ev) => $("slider").addEventListener(ev, startAutoplay, { passive: true }));
+
+$("dots").addEventListener("click", (e) => {
+  const d = e.target.closest(".dot");
+  if (d) goTo(Number(d.dataset.i));
+});
+// Tapping a slide opens that product's order sheet, marked as coming from the slider
+$("slides").addEventListener("click", (e) => {
+  const s = e.target.closest(".slide");
+  if (!s) return;
+  const item = items.find((i) => i.id === s.dataset.item);
+  if (item && item.available) openSheet(item, "slider");
+});
+
 function renderChips() {
   // Open stores with items, plus closed stores (so buyers can see they exist)
   const shown = stores.filter((s) => !s.is_open || items.some((i) => i.store_id === s.id));
@@ -221,8 +299,11 @@ function render() {
 }
 
 /* ---------- Order sheet ---------- */
-function openSheet(item) {
+let orderSource = null; // "slider" when the buyer came from a slider ad
+
+function openSheet(item, source = null) {
   current = item;
+  orderSource = source;
   qty = 1;
   const st = storeOf(item);
   $("sheet").innerHTML = `
@@ -263,6 +344,7 @@ function closeSheet() {
   $("overlay").hidden = true;
   document.body.classList.remove("lock");
   current = null;
+  orderSource = null;
 }
 
 function updateQty(n) {
@@ -300,6 +382,7 @@ function sendOrder() {
     delivery ? `Delivery to: ${addr}` : "Self-pickup (I will collect it)",
     note ? `Note: ${note}` : null,
     `Total: ${money(effectivePrice(current) * qty)}`,
+    orderSource === "slider" ? "Source: Slider ad" : null, // lets the seller see the ad worked
   ].filter(Boolean);
   window.location.href = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join("\n"))}`;
 }
