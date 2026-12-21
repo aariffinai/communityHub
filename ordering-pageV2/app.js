@@ -40,26 +40,99 @@ async function init() {
 }
 
 /* ---------- Bulletin board ---------- */
+let bbLive = [];        // live bulletins, newest first
+let bbOpenAll = false;  // false: show only the newest one
+
+// Dismissed bulletins are remembered on the buyer's own device. The key includes updated_at,
+// so a bulletin the admin edits later shows up again.
+const BB_KEY = "communityhub.bbDismissed";
+const bbKey = (b) => `${b.id}|${b.updated_at || ""}`;
+function bbDismissed() {
+  try { return new Set(JSON.parse(localStorage.getItem(BB_KEY) || "[]")); } catch { return new Set(); }
+}
+function bbSaveDismissed(set) {
+  try { localStorage.setItem(BB_KEY, JSON.stringify([...set])); } catch { /* private mode: skip */ }
+}
+
 async function loadBulletins() {
   const { data, error } = await sb
     .from("bulletins")
-    .select("id,title,description,active,start_date,end_date,created_at")
+    .select("id,title,description,active,start_date,end_date,created_at,updated_at")
     .eq("active", true)
     .order("created_at", { ascending: false });
   if (error || !data) return;
   // The database already limits this to live bulletins; re-check the dates in case an admin is signed in
-  const live = data.filter(isLive);
-  if (!live.length) return;
-  $("bulletins").innerHTML =
-    `<h2>📌 Bulletin board</h2>` +
-    live.map((b) => `
-      <article class="bb-card">
-        <h3>${esc(b.title)}</h3>
-        ${b.description ? `<p>${esc(b.description)}</p>` : ""}
-        ${b.start_date || b.end_date ? `<div class="bb-date">${esc(rangeText(b))}</div>` : ""}
-      </article>`).join("");
-  $("bulletins").hidden = false;
+  bbLive = data.filter(isLive);
+  // Forget dismissals of bulletins that no longer exist, so the stored list stays small
+  const keys = new Set(bbLive.map(bbKey));
+  const d = bbDismissed();
+  const kept = new Set([...d].filter((k) => keys.has(k)));
+  if (kept.size !== d.size) bbSaveDismissed(kept);
+  renderBulletins();
 }
+
+function bbCard(b) {
+  return `
+    <article class="bb-card compact" data-key="${esc(bbKey(b))}">
+      <button class="bb-x" data-bb="dismiss" aria-label="Dismiss this notice">✕</button>
+      <h3>${esc(b.title)}</h3>
+      ${b.description ? `<p class="bb-text clamp">${esc(b.description)}</p><button class="link bb-more" data-bb="more" hidden>Read more</button>` : ""}
+      ${b.start_date || b.end_date ? `<div class="bb-date">${esc(rangeText(b))}</div>` : ""}
+    </article>`;
+}
+
+function renderBulletins() {
+  const el = $("bulletins");
+  if (!bbLive.length) { el.hidden = true; return; }
+  const dismissed = bbDismissed();
+  const visible = bbLive.filter((b) => !dismissed.has(bbKey(b)));
+  const hiddenCount = bbLive.length - visible.length;
+
+  const restore = hiddenCount
+    ? `<div class="bb-restore">${hiddenCount} dismissed · <button class="link" data-bb="restore">Show again</button></div>`
+    : "";
+
+  if (!visible.length) {
+    // Every notice was dismissed: keep just one tiny line so buyers can bring them back
+    el.innerHTML = `<div class="bb-restore">📌 ${hiddenCount} notice${hiddenCount > 1 ? "s" : ""} dismissed · <button class="link" data-bb="restore">Show again</button></div>`;
+    el.hidden = false;
+    return;
+  }
+
+  const shown = bbOpenAll ? visible : visible.slice(0, 1);
+  el.innerHTML = `
+    <div class="bb-head">
+      <h2>📌 Bulletin board</h2>
+      ${visible.length > 1 ? `<button class="link" data-bb="toggle">${bbOpenAll ? "Show less" : `See all (${visible.length})`}</button>` : ""}
+    </div>
+    ${shown.map(bbCard).join("")}
+    ${restore}`;
+  el.hidden = false;
+
+  // Only offer "Read more" where the text is really cut off after 2 lines
+  el.querySelectorAll(".bb-card").forEach((card) => {
+    const t = card.querySelector(".bb-text"), more = card.querySelector(".bb-more");
+    if (t && more && t.scrollHeight > t.clientHeight + 1) more.hidden = false;
+  });
+}
+
+$("bulletins").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-bb]");
+  if (!b) return;
+  const act = b.dataset.bb;
+  if (act === "toggle") { bbOpenAll = !bbOpenAll; renderBulletins(); }
+  else if (act === "restore") { bbSaveDismissed(new Set()); renderBulletins(); }
+  else if (act === "dismiss") {
+    const d = bbDismissed();
+    d.add(b.closest(".bb-card").dataset.key);
+    bbSaveDismissed(d);
+    renderBulletins();
+  } else if (act === "more") {
+    const t = b.closest(".bb-card").querySelector(".bb-text");
+    const open = t.classList.toggle("clamp") === false;
+    b.textContent = open ? "Show less" : "Read more";
+  }
+});
 
 function renderChips() {
   // Open stores with items, plus closed stores (so buyers can see they exist)
