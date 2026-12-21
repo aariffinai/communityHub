@@ -164,7 +164,18 @@ function openSheet(item) {
         <span id="qty">1</span>
         <button id="plus" aria-label="Increase">+</button>
       </div>
-      <label class="f" for="note" style="margin-top:0">Note (optional)</label>
+      <label class="f">Delivery or pickup?</label>
+      <div class="radios">
+        <label class="radio"><input type="radio" name="method" value="delivery" checked> Delivery</label>
+        <label class="radio"><input type="radio" name="method" value="pickup"> Self-pickup</label>
+      </div>
+      <div id="addrBox">
+        <label class="f" for="addr">Delivery to <span class="req">*</span></label>
+        <input id="addr" type="text" maxlength="200" autocomplete="street-address"
+               placeholder="Unit no. / where to deliver" value="${esc(savedAddr())}">
+        <div id="addrErr" class="msg err"></div>
+      </div>
+      <label class="f" for="note">Note (optional)</label>
       <textarea id="note" rows="2" placeholder="e.g. less spicy, no ice"></textarea>
       <div class="actions" style="flex-direction:column">
         <button class="btn wa" id="order">Order via WhatsApp · <span id="total">${money(effectivePrice(item))}</span></button>
@@ -187,14 +198,33 @@ function updateQty(n) {
   $("total").textContent = money(effectivePrice(current) * qty);
 }
 
+// The address is remembered only on the buyer's own device, never sent to our database
+const ADDR_KEY = "communityhub.deliveryTo";
+function savedAddr() { try { return localStorage.getItem(ADDR_KEY) || ""; } catch { return ""; } }
+function saveAddr(v) { try { localStorage.setItem(ADDR_KEY, v); } catch { /* private mode: just skip */ } }
+
 function sendOrder() {
   const st = storeOf(current);
   const phone = cleanPhone(st && st.whatsapp);
   if (!phone) { alert("This seller has not set up a WhatsApp number yet."); return; }
+
+  const delivery = document.querySelector('input[name="method"]:checked').value === "delivery";
+  let addr = "";
+  if (delivery) {
+    addr = $("addr").value.trim();
+    if (!addr) {
+      $("addrErr").textContent = "Please enter where to deliver (e.g. your unit no.).";
+      $("addr").focus();
+      return;
+    }
+    saveAddr(addr);
+  }
+
   const note = $("note").value.trim();
   const lines = [
     `Hi${st.name ? " " + st.name : ""}, I'd like to order:`,
     `• ${qty} x ${current.name} (${money(effectivePrice(current))} each${hasPromo(current) ? `, promo ${saverLabel(current)}, was ${money(current.price)}` : ""})`,
+    delivery ? `Delivery to: ${addr}` : "Self-pickup (I will collect it)",
     note ? `Note: ${note}` : null,
     `Total: ${money(effectivePrice(current) * qty)}`,
   ].filter(Boolean);
@@ -221,6 +251,13 @@ $("menu").addEventListener("click", (e) => {
   if (!b) return;
   const item = items.find((i) => i.id === b.dataset.id);
   if (item && item.available) openSheet(item);
+});
+// Pickup hides the address box; typing clears the "required" message
+$("overlay").addEventListener("change", (e) => {
+  if (e.target.name === "method") $("addrBox").hidden = e.target.value === "pickup";
+});
+$("overlay").addEventListener("input", (e) => {
+  if (e.target.id === "addr") $("addrErr").textContent = "";
 });
 $("overlay").addEventListener("click", (e) => {
   if (e.target === $("overlay")) return closeSheet();

@@ -61,6 +61,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .badge { display: inline-block; font-size: 11px; background: #fee2e2; color: var(--danger); padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
 .group h2 .badge { margin-left: 0; }
 .chip.closed:not(.active) { color: var(--muted); }
+.req { color: var(--danger); }
+.sheet .radios { margin-top: 4px; }
+.sheet .radio { padding: 9px 12px; }
 
 /* Bulletin board (buyer page + admin list) */
 .bulletins { margin: 16px 0 4px; }
