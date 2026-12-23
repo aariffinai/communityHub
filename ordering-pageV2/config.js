@@ -7,5 +7,7 @@ window.APP_CONFIG = {
   // Shown at the top of the buyer page
   SITE_NAME: "Community Hub",
   // Used when the seller types a local number starting with 0 (60 = Malaysia)
-  DEFAULT_COUNTRY_CODE: "60"
+  DEFAULT_COUNTRY_CODE: "60",
+  // WhatsApp number for the "Want to sell here?" box on the buyer page. Leave empty to hide the box.
+  CONTACT_WHATSAPP: ""
 };
