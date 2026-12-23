@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Menu</title>
   <meta name="theme-color" content="#FFF6EC">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Community Hub">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -20,7 +24,10 @@
         <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h16a8 8 0 0 1-16 0zM9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg></span>
         <h1 id="siteName">Menu</h1>
       </div>
-      <a class="link" href="admin.html">Admin</a>
+      <div class="topactions">
+        <button id="installBtn" class="pillbtn install" type="button" hidden>Install</button>
+        <a class="link" href="admin.html">Admin</a>
+      </div>
     </div>
   </header>
 
@@ -65,5 +72,6 @@
   <script src="config.js"></script>
   <script src="common.js"></script>
   <script src="app.js"></script>
+  <script src="install.js"></script>
 </body>
 </html>
