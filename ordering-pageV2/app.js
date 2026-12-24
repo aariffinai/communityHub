@@ -70,19 +70,7 @@ async function init() {
 }
 
 /* ---------- Bulletin board ---------- */
-let bbLive = [];        // live bulletins, newest first
-let bbOpenAll = false;  // false: show only the newest one
-
-// Dismissed bulletins are remembered on the buyer's own device. The key includes updated_at,
-// so a bulletin the admin edits later shows up again.
-const BB_KEY = "communityhub.bbDismissed";
-const bbKey = (b) => `${b.id}|${b.updated_at || ""}`;
-function bbDismissed() {
-  try { return new Set(JSON.parse(localStorage.getItem(BB_KEY) || "[]")); } catch { return new Set(); }
-}
-function bbSaveDismissed(set) {
-  try { localStorage.setItem(BB_KEY, JSON.stringify([...set])); } catch { /* private mode: skip */ }
-}
+let bbLive = []; // live bulletins, newest first
 
 async function loadBulletins() {
   const { data, error } = await sb
@@ -93,11 +81,6 @@ async function loadBulletins() {
   if (error || !data) return;
   // The database already limits this to live bulletins; re-check the dates in case an admin is signed in
   bbLive = data.filter(isLive);
-  // Forget dismissals of bulletins that no longer exist, so the stored list stays small
-  const keys = new Set(bbLive.map(bbKey));
-  const d = bbDismissed();
-  const kept = new Set([...d].filter((k) => keys.has(k)));
-  if (kept.size !== d.size) bbSaveDismissed(kept);
   renderBulletins();
 }
 
@@ -109,70 +92,42 @@ function bbDate(b) {
   return s ? `From ${f(s)}` : e ? `Until ${f(e)}` : "";
 }
 
-function bbCard(b) {
+function bbTile(b) {
   return `
-    <article class="bb-card compact" data-key="${esc(bbKey(b))}">
-      <span class="bb-icon">${svg(ICONS.calendar)}</span>
-      <div class="bb-main">
-        ${b.start_date || b.end_date ? `<div class="bb-date">${esc(bbDate(b))}</div>` : ""}
-        <h3>${esc(b.title)}</h3>
-        ${b.description ? `<p class="bb-text clamp">${esc(b.description)}</p><button class="link bb-more" data-bb="more" hidden>Read more</button>` : ""}
-      </div>
-      <button class="bb-x" data-bb="dismiss" aria-label="Dismiss this notice">✕</button>
-    </article>`;
+    <button class="tile" data-id="${esc(b.id)}" aria-haspopup="dialog">
+      <span class="tile-top">${svg(ICONS.calendar)}<span>${esc(bbDate(b))}</span></span>
+      <b>${esc(b.title)}</b>
+      ${b.description ? `<span class="tile-text">${esc(b.description)}</span>` : ""}
+    </button>`;
 }
 
 function renderBulletins() {
   const el = $("bulletins");
-  if (!bbLive.length) { el.hidden = true; return; }
-  const dismissed = bbDismissed();
-  const visible = bbLive.filter((b) => !dismissed.has(bbKey(b)));
-  const hiddenCount = bbLive.length - visible.length;
-
-  const restore = hiddenCount
-    ? `<div class="bb-restore">${hiddenCount} dismissed · <button class="link" data-bb="restore">Show again</button></div>`
-    : "";
-
-  if (!visible.length) {
-    // Every notice was dismissed: keep just one tiny line so buyers can bring them back
-    el.innerHTML = `<div class="bb-restore">${hiddenCount} notice${hiddenCount > 1 ? "s" : ""} dismissed · <button class="link" data-bb="restore">Show again</button></div>`;
-    el.hidden = false;
-    return;
-  }
-
-  const shown = bbOpenAll ? visible : visible.slice(0, 1);
+  el.hidden = !bbLive.length;
+  if (!bbLive.length) return;
   el.innerHTML = `
-    <div class="bb-head">
-      <h2>${svg(ICONS.horn)} Bulletin board</h2>
-      ${visible.length > 1 ? `<button class="link" data-bb="toggle">${bbOpenAll ? "Show less" : `See all (${visible.length})`}</button>` : ""}
-    </div>
-    ${shown.map(bbCard).join("")}
-    ${restore}`;
-  el.hidden = false;
+    <h2>${svg(ICONS.horn)} Bulletin board</h2>
+    <div class="tiles">${bbLive.map(bbTile).join("")}</div>`;
+}
 
-  // Only offer "Read more" where the text is really cut off after 2 lines
-  el.querySelectorAll(".bb-card").forEach((card) => {
-    const t = card.querySelector(".bb-text"), more = card.querySelector(".bb-more");
-    if (t && more && t.scrollHeight > t.clientHeight + 1) more.hidden = false;
-  });
+// Tapping a tile opens the full notice in the bottom sheet
+function openNotice(b) {
+  $("sheet").setAttribute("aria-label", b.title);
+  $("sheet").innerHTML = `
+    <div class="body">
+      <h3>${esc(b.title)}</h3>
+      ${b.start_date || b.end_date ? `<p class="muted">${esc(bbDate(b))}</p>` : ""}
+      ${b.description ? `<p class="notice-text">${esc(b.description)}</p>` : ""}
+      <div class="actions"><button class="btn" id="cancel">Close</button></div>
+    </div>`;
+  $("overlay").hidden = false;
+  document.body.classList.add("lock");
 }
 
 $("bulletins").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-bb]");
-  if (!b) return;
-  const act = b.dataset.bb;
-  if (act === "toggle") { bbOpenAll = !bbOpenAll; renderBulletins(); }
-  else if (act === "restore") { bbSaveDismissed(new Set()); renderBulletins(); }
-  else if (act === "dismiss") {
-    const d = bbDismissed();
-    d.add(b.closest(".bb-card").dataset.key);
-    bbSaveDismissed(d);
-    renderBulletins();
-  } else if (act === "more") {
-    const t = b.closest(".bb-card").querySelector(".bb-text");
-    const open = t.classList.toggle("clamp") === false;
-    b.textContent = open ? "Show less" : "Read more";
-  }
+  const t = e.target.closest(".tile");
+  const b = t && bbLive.find((x) => String(x.id) === t.dataset.id);
+  if (b) openNotice(b);
 });
 
 /* ---------- Slider (ads of Pro sellers, set up by the admin) ---------- */
@@ -325,7 +280,7 @@ function card(i) {
     </button>`;
 }
 
-function storeHead(s, count) {
+function storeHead(s, count, seeAll) {
   const phone = s.is_open ? cleanPhone(s.whatsapp) : "";
   return `
     <header class="store">
@@ -334,6 +289,7 @@ function storeHead(s, count) {
         <h2>${esc(s.name)}</h2>
         <div class="meta"><span class="status ${s.is_open ? "open" : ""}">${s.is_open ? "Open" : "Closed"}</span>${count ? `<span>${count} item${count > 1 ? "s" : ""}</span>` : ""}</div>
       </div>
+      ${seeAll ? `<button class="link seeall" data-all="${esc(s.id)}" aria-label="See all items from ${esc(s.name)}">See all</button>` : ""}
       ${phone ? `<a class="chat" href="https://wa.me/${phone}" aria-label="Chat with ${esc(s.name)} on WhatsApp">${svg(ICONS.chat)}</a>` : ""}
     </header>`;
 }
@@ -347,7 +303,9 @@ function render() {
     (state.store === "all" || state.store === s.id) &&
     (!q || s.name.toLowerCase().includes(q)));
 
-  // One section per store, in the order stores were added
+  // One section per store, in the order stores were added.
+  // Each store is a swipeable row; picking a single store shows all its items as a grid.
+  const single = stores.some((s) => s.id === state.store);
   const sections = stores
     .map((s) => {
       if (!s.is_open) {
@@ -361,8 +319,8 @@ function render() {
       const arr = list.filter((i) => i.store_id === s.id);
       return arr.length
         ? `<section class="group">
-             ${storeHead(s, arr.length)}
-             <div class="grid">${arr.map(card).join("")}</div>
+             ${storeHead(s, arr.length, !single && arr.length > 2)}
+             <div class="${single ? "grid" : "rail"}">${arr.map(card).join("")}</div>
            </section>`
         : "";
     })
@@ -481,18 +439,29 @@ function sendOrder() {
 /* ---------- Events ---------- */
 $("search").addEventListener("input", (e) => { state.q = e.target.value; render(); });
 $("filterBtn").addEventListener("click", openFilters);
-$("chips").addEventListener("click", (e) => {
-  const b = e.target.closest(".chip");
-  if (!b) return;
-  state.store = b.dataset.store;
+function selectStore(id) {
+  state.store = id;
   // Keep the address bar in sync so a store's link can be copied and shared
   const url = new URL(location.href);
-  if (state.store === "all" || state.store === "promo") url.searchParams.delete("store"); else url.searchParams.set("store", state.store);
+  if (id === "all" || id === "promo") url.searchParams.delete("store"); else url.searchParams.set("store", id);
   history.replaceState(null, "", url);
   renderChips();
   render();
+}
+$("chips").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip");
+  if (b) selectStore(b.dataset.store);
 });
 $("menu").addEventListener("click", (e) => {
+  const all = e.target.closest("[data-all]");
+  if (all) {
+    selectStore(all.dataset.all);
+    // Bring the chips and the start of the store to the top, and show which chip is picked
+    $("menu").scrollIntoView();
+    const chip = document.querySelector("#chips .chip.active");
+    if (chip) $("chips").scrollLeft = chip.offsetLeft - $("chips").offsetLeft - 16;
+    return;
+  }
   const b = e.target.closest(".item");
   if (!b) return;
   const item = items.find((i) => i.id === b.dataset.id);
