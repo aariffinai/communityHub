@@ -106,11 +106,11 @@ body.buyer {
 .buyer .price .old { font-size: 12px; margin: 0; }
 .add { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
 
-/* Store rows: tall cards, one and a half on a phone */
+/* Store rows: tall cards, 1.8 cards on a phone */
 .rail { padding-block: 12px 18px; margin-bottom: -18px; }
-.buyer .rail .item { flex: 0 0 min(calc((100% - 12px) / 1.5), 250px); width: auto; scroll-snap-align: start; }
-.rail .photo { aspect-ratio: 4 / 5; }
-.buyer .rail .ph svg { width: 64px; height: 64px; }
+.buyer .rail .item { flex: 0 0 min(calc((100% + 4px) / 1.8), 220px); width: auto; scroll-snap-align: start; }
+.rail .photo { aspect-ratio: 1; }
+.buyer .rail .ph svg { width: 56px; height: 56px; }
 .seeall { flex: none; }
 .buyer .seeall { color: var(--accent); font-weight: 700; padding: 10px 2px; }
 #menu { scroll-margin-top: 64px; }
