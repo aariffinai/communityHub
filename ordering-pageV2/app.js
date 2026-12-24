@@ -45,7 +45,7 @@ async function init() {
   loadBulletins(); // runs alongside the menu; a problem here never blocks the menu
 
   const [s, m] = await Promise.all([
-    // Closed stores stay listed (marked Closed); the database hides their menu items from buyers
+    // Closed stores stay listed (marked Closed); their items are shown dimmed and cannot be ordered
     sb.from("stores").select("id,name,whatsapp,is_open,created_at").eq("active", true).order("created_at"),
     sb.from("menu_items").select("*").order("sort_order").order("created_at"),
   ]);
@@ -152,17 +152,17 @@ async function loadSlider() {
   const slides = shuffle(
     data.filter(isLive)
       .map((ad) => ({ ad, item: items.find((i) => i.id === ad.item_id) }))
-      .filter(({ item }) => item && item.available && storeOf(item) && storeOf(item).is_open)
+      .filter(({ item }) => item && item.available && storeOf(item))
   ).slice(0, 5); // random order each visit, so no seller is always first
   if (!slides.length) return;
 
   $("slides").innerHTML = slides.map(({ ad, item }, n) => `
-    <button class="slide" data-item="${esc(item.id)}" aria-label="Ad: ${esc(item.name)} from ${esc(storeOf(item).name)}">
+    <button class="slide ${storeOf(item).is_open ? "" : "shut"}" data-item="${esc(item.id)}" aria-label="Ad: ${esc(item.name)} from ${esc(storeOf(item).name)}${storeOf(item).is_open ? "" : " (closed)"}">
       <img src="${esc(ad.image_url)}" alt="" ${n ? 'loading="lazy"' : ""}>
       <span class="ad-tag">Ad</span>
       <span class="ad-info">
         <span class="ad-text"><small>${esc(storeOf(item).name)}</small><b>${esc(item.name)}</b><span>${money(effectivePrice(item))}</span></span>
-        <span class="pillbtn">Order now</span>
+        <span class="pillbtn">${storeOf(item).is_open ? "Order now" : "Closed"}</span>
       </span>
     </button>`).join("");
   $("dots").innerHTML = slides.length > 1
@@ -259,11 +259,12 @@ function priceHtml(i) {
 
 function card(i) {
   const icon = iconFor(i);
+  const shut = !storeOf(i)?.is_open;
   const img = i.image_url
     ? `<img src="${esc(i.image_url)}" alt="" loading="lazy">`
     : `<span class="ph ph-${icon}">${svg(ICONS[icon])}</span>`;
   return `
-    <button class="item ${i.available ? "" : "off"}" data-id="${esc(i.id)}">
+    <button class="item ${i.available ? "" : "off"} ${shut ? "shut-item" : ""}" data-id="${esc(i.id)}">
       <span class="photo">
         ${img}
         ${hasPromo(i) && i.available ? `<span class="ribbon">${saverLabel(i)}</span>` : ""}
@@ -274,7 +275,7 @@ function card(i) {
         ${i.category ? `<span class="cat">${esc(i.category)}</span>` : ""}
         <span class="buy">
           <span class="price">${priceHtml(i)}</span>
-          ${i.available ? `<span class="add">${svg(ICONS.plus)}</span>` : ""}
+          ${i.available && !shut ? `<span class="add">${svg(ICONS.plus)}</span>` : ""}
         </span>
       </span>
     </button>`;
@@ -295,9 +296,10 @@ function storeHead(s, count, seeAll) {
 }
 
 function render() {
-  const list = visible();
+  // "Available items only" also hides closed stores, since nothing there can be ordered
+  const list = visible().filter((i) => !state.avail || storeOf(i)?.is_open);
   const q = state.q.trim().toLowerCase();
-  // Closed stores show a notice instead of items (hidden when filtering for available items only)
+  // Closed stores with no items show a notice (hidden when filtering for available items only)
   const closed = stores.filter((s) =>
     !s.is_open && !state.avail &&
     (state.store === "all" || state.store === s.id) &&
@@ -308,21 +310,19 @@ function render() {
   const single = stores.some((s) => s.id === state.store);
   const sections = stores
     .map((s) => {
-      if (!s.is_open) {
-        return closed.includes(s)
+      const arr = list.filter((i) => i.store_id === s.id);
+      if (!arr.length) {
+        return closed.includes(s) && !items.some((i) => i.store_id === s.id)
           ? `<section class="group shut">
                ${storeHead(s)}
                <div class="closed-note">This store is closed right now. Please check back later.</div>
              </section>`
           : "";
       }
-      const arr = list.filter((i) => i.store_id === s.id);
-      return arr.length
-        ? `<section class="group">
+      return `<section class="group ${s.is_open ? "" : "shut"}">
              ${storeHead(s, arr.length, !single && arr.length > 2)}
              <div class="${single ? "grid" : "rail"}">${arr.map(card).join("")}</div>
-           </section>`
-        : "";
+           </section>`;
     })
     .filter(Boolean);
 
@@ -339,7 +339,7 @@ function openSheet(item, source = null) {
   orderSource = source;
   qty = 1;
   const st = storeOf(item);
-  $("sheet").setAttribute("aria-label", `Order ${item.name}`);
+  $("sheet").setAttribute("aria-label", st?.is_open ? `Order ${item.name}` : item.name);
   $("sheet").innerHTML = `
     ${item.image_url ? `<img class="hero" src="${esc(item.image_url)}" alt="">` : ""}
     <div class="body">
@@ -347,6 +347,7 @@ function openSheet(item, source = null) {
       ${st ? `<p class="muted">from ${esc(st.name)}</p>` : ""}
       ${item.description ? `<p class="muted">${esc(item.description)}</p>` : ""}
       <div class="big">${priceHtml(item)}</div>
+      ${st?.is_open ? `
       <div class="qty">
         <button id="minus" aria-label="Decrease">−</button>
         <span id="qty">1</span>
@@ -368,7 +369,12 @@ function openSheet(item, source = null) {
       <div class="actions" style="flex-direction:column">
         <button class="btn wa" id="order">Order via WhatsApp · <span id="total">${money(effectivePrice(item))}</span></button>
         <button class="btn ghost" id="cancel">Cancel</button>
-      </div>
+      </div>` : `
+      <p class="closed-note">This store is closed right now, so you can't order yet. Please check back later.</p>
+      <div class="actions" style="flex-direction:column">
+        <button class="btn" disabled>Store closed</button>
+        <button class="btn ghost" id="cancel">Back</button>
+      </div>`}
     </div>`;
   $("overlay").hidden = false;
   document.body.classList.add("lock");
@@ -409,6 +415,7 @@ function saveAddr(v) { try { localStorage.setItem(ADDR_KEY, v); } catch { /* pri
 
 function sendOrder() {
   const st = storeOf(current);
+  if (!st?.is_open) return;
   const phone = cleanPhone(st && st.whatsapp);
   if (!phone) { alert("This seller has not set up a WhatsApp number yet."); return; }
 

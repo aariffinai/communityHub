@@ -57,9 +57,9 @@ function statusOf(ad) {
   if (!ad.active) return ["Off", "off"];
   if (ad.start_date && ad.start_date > t) return ["Scheduled", "soon"];
   if (ad.end_date && ad.end_date < t) return ["Expired", "off"];
-  if (!st || !st.active || !st.is_open) return ["Store closed", "off"];
+  if (!st || !st.active) return ["Store disabled", "off"];
   if (!it || !it.available) return ["Product sold out", "off"];
-  return ["Showing now", "live"];
+  return st.is_open ? ["Showing now", "live"] : ["Showing as Closed", "soon"];
 }
 
 function renderSlots() {

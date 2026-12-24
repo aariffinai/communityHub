@@ -140,3 +140,9 @@ body.buyer {
 .buyer .sheet .big .reg { font-weight: 800; }
 
 @media (prefers-reduced-motion: reduce) { .buyer .sheet, .skeleton i { animation: none; } .buyer .slides { scroll-behavior: auto; } }
+
+/* Closed store: items stay visible but dimmed, and cannot be ordered */
+.buyer .item.shut-item .photo, .buyer .item.shut-item .info { opacity: .5; }
+.buyer .item.shut-item .photo img { filter: grayscale(.4); }
+.buyer .slide.shut img { filter: grayscale(.6) brightness(.8); }
+.buyer .slide.shut .pillbtn { background: #efe4da; color: var(--muted); }

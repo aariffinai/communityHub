@@ -186,7 +186,7 @@ $("settingsForm").addEventListener("submit", async (e) => {
     .select()
     .single();
   if (error) return msg("settingsMsg", error.message);
-  msg("settingsMsg", data.is_open ? "Saved. Your store is open." : "Saved. Your store shows as Closed and your menu is hidden from buyers.", true);
+  msg("settingsMsg", data.is_open ? "Saved. Your store is open." : "Saved. Your store shows as Closed and buyers can't order.", true);
   store = data;
   await loadStores(store.id);
 });
