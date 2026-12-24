@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Menu</title>
+  <meta name="theme-color" content="#FFF6EC">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Community Hub">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="buyer.css">
+</head>
+<body class="buyer">
+  <div id="banner" class="banner" hidden></div>
+
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h16a8 8 0 0 1-16 0zM9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg></span>
+        <h1 id="siteName">Menu</h1>
+      </div>
+      <div class="topactions">
+        <button id="installBtn" class="pillbtn install" type="button" hidden>Install</button>
+        <a class="link" href="admin.html">Admin</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section id="slider" class="slider" aria-label="Featured offers" hidden>
+      <div id="slides" class="slides"></div>
+      <div id="dots" class="dots"></div>
+    </section>
+
+    <section id="bulletins" class="bulletins" hidden></section>
+
+    <div class="searchrow">
+      <label class="searchbox">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Search food or stores" aria-label="Search food or stores" autocomplete="off">
+      </label>
+      <button id="filterBtn" class="filterbtn" type="button" aria-label="Sort and filter" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <nav class="chipbar" aria-label="Stores"><div class="wrap"><div id="chips" class="chips"></div></div></nav>
+
+  <div class="wrap">
+    <main id="menu" aria-busy="true">
+      <div class="grid skeleton" aria-label="Loading menu"><i></i><i></i><i></i><i></i></div>
+    </main>
+
+    <footer id="sellCta" class="sell" hidden>
+      <h2>Want to sell here?</h2>
+      <p>Join <span id="sellName"></span> and reach your neighbours.</p>
+      <a id="sellLink" class="pillbtn">Contact us</a>
+    </footer>
+  </div>
+
+  <div id="overlay" class="overlay" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" id="sheet"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="app.js"></script>
+  <script src="install.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Slider Admin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="banner" class="banner" hidden></div>
+
+  <header class="topbar">
+    <div class="wrap">
+      <h1>Homepage Slider</h1>
+      <div>
+        <a class="link" href="admin.html">Dashboard</a>
+        <a class="link" href="index.html" style="margin-left:12px">View menu</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Shown when not signed in or not an admin -->
+  <section id="gate" class="wrap" hidden>
+    <div class="card login">
+      <h2 id="gateTitle"></h2>
+      <p id="gateText" class="hint"></p>
+      <div class="actions"><a class="btn" href="admin.html">Go to sign in</a></div>
+    </div>
+  </section>
+
+  <div id="panel" class="wrap" hidden>
+    <div class="card">
+      <h2>Slider slots <span id="count" class="hint"></span></h2>
+      <p class="hint" style="margin:-6px 0 6px">Up to 5 slides, one per Pro seller. Each slide opens that seller's product for ordering.</p>
+      <div id="slots"></div>
+    </div>
+
+    <form id="adForm" class="card" hidden>
+      <h2 id="formTitle">Add slide</h2>
+
+      <div class="two">
+        <div>
+          <label class="f" for="slot" style="margin-top:0">Slot</label>
+          <select id="slot" required></select>
+        </div>
+        <div>
+          <label class="f" for="seller" style="margin-top:0">Seller</label>
+          <select id="seller" required></select>
+        </div>
+      </div>
+
+      <label class="f" for="product">Product (opens when buyers tap the slide)</label>
+      <select id="product" required></select>
+
+      <label class="f" for="image">Slide image</label>
+      <input id="image" type="file" accept="image/*">
+      <p class="hint">Recommended size 1200 × 630 px. Phones show it about 336 × 176, and the centre is kept if it is cropped. Name and price are written over the bottom of the picture, so keep your own text near the top.</p>
+      <img id="preview" class="slide-preview" alt="" hidden>
+
+      <div class="two">
+        <div>
+          <label class="f" for="start">Start date</label>
+          <input id="start" type="date">
+        </div>
+        <div>
+          <label class="f" for="end">End date</label>
+          <input id="end" type="date">
+        </div>
+      </div>
+      <p class="hint">Set the end date to match the seller's Pro package. After it, the slide disappears by itself. Leave empty for no limit.</p>
+
+      <label class="f">Status</label>
+      <div class="radios">
+        <label class="radio"><input type="radio" name="active" value="1" checked> Active</label>
+        <label class="radio"><input type="radio" name="active" value="0"> Off</label>
+      </div>
+
+      <label class="f" for="note">Note (only admins see this)</label>
+      <input id="note" type="text" maxlength="300" placeholder="e.g. Paid RM50 via DuitNow, ref 12345">
+
+      <div class="actions">
+        <button class="btn" type="submit" id="saveBtn">Add slide</button>
+        <button class="btn ghost" type="button" id="cancelEdit">Cancel</button>
+      </div>
+      <div id="formMsg" class="msg"></div>
+    </form>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="slider.js"></script>
+</body>
+</html>
